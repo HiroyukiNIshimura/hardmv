@@ -14,6 +14,20 @@ cargo run -- /path/to/directory
 cargo run -- --apply /path/to/directory
 ```
 
+## リリース
+
+`Cargo.toml` のバージョンと同じ `vMAJOR.MINOR.PATCH` タグをpushすると、
+GitHub Actionsがテスト後にWindows x64、Linux x64、macOS Intel、macOS Apple
+Silicon向けバイナリをビルドし、GitHub Releaseへ公開します。
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+タグと `Cargo.toml` のバージョンが一致しない場合や、テスト・lintが失敗した
+場合、リリースは作成されません。
+
 ## 操作
 
 - 矢印キー / HJKL: 選択中のファイルを押す
