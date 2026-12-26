@@ -77,6 +77,7 @@ struct DirectoryBox {
     path: PathBuf,
     name: String,
     rect: Rect,
+    home_rect: Rect,
 }
 
 struct App {
@@ -85,6 +86,8 @@ struct App {
     boxes: Vec<DirectoryBox>,
     selected: usize,
     gravity: bool,
+    box_motion: bool,
+    box_motion_elapsed: f64,
     apply: bool,
     status: String,
     notice: Option<(String, Instant)>,
@@ -120,6 +123,8 @@ impl App {
             boxes: directories,
             selected: 0,
             gravity: true,
+            box_motion: true,
+            box_motion_elapsed: 0.0,
             apply,
             status: if apply {
                 "APPLY MODE: dropping into a box moves the real file".into()
@@ -209,6 +214,38 @@ impl App {
             if object.y > floor {
                 object.y = floor;
                 object.vy = -object.vy.abs() * 0.35;
+            }
+        }
+
+        let floor_y = self.floor_y();
+        if self.box_motion && !self.boxes.is_empty() {
+            self.box_motion_elapsed += dt;
+            let cycle = 6.0;
+            let total_cycles = (self.box_motion_elapsed / cycle).floor() as usize;
+            let progress = (self.box_motion_elapsed / cycle).fract();
+            let eased = progress * progress * (3.0 - 2.0 * progress);
+            let slots = self
+                .boxes
+                .iter()
+                .map(|box_| box_.home_rect)
+                .collect::<Vec<_>>();
+            for (index, box_) in self.boxes.iter_mut().enumerate() {
+                let from = slots[(index + total_cycles) % slots.len()];
+                let to = slots[(index + total_cycles + 1) % slots.len()];
+                box_.rect = Rect {
+                    x: interpolate(from.x, to.x, eased),
+                    y: interpolate(from.y, to.y, eased),
+                    width: from.width,
+                    height: from.height,
+                };
+                debug_assert!(
+                    box_.rect.bottom() <= floor_y,
+                    "box {index} moved below the floor"
+                );
+            }
+        } else {
+            for box_ in &mut self.boxes {
+                box_.rect = box_.home_rect;
             }
         }
 
@@ -396,6 +433,7 @@ fn read_directory(root: &Path) -> Result<(Vec<FileObject>, Vec<DirectoryBox>)> {
                 name: entry.file_name().to_string_lossy().into_owned(),
                 path: entry.path(),
                 rect: Rect::default(),
+                home_rect: Rect::default(),
             });
         }
     }
@@ -441,7 +479,7 @@ fn layout_boxes(boxes: &mut [DirectoryBox], width: u16, height: u16) {
         let box_x = x.saturating_add(column.saturating_mul(box_width));
         let box_y = 1u16.saturating_add(row.saturating_mul(box_height));
         let remaining_width = width.saturating_sub(box_x);
-        box_.rect = Rect {
+        let home_rect = Rect {
             x: box_x,
             y: box_y,
             width: if column + 1 == columns {
@@ -451,7 +489,13 @@ fn layout_boxes(boxes: &mut [DirectoryBox], width: u16, height: u16) {
             },
             height: box_height.min(floor.saturating_sub(box_y)),
         };
+        box_.home_rect = home_rect;
+        box_.rect = home_rect;
     }
+}
+
+fn interpolate(from: u16, to: u16, progress: f64) -> u16 {
+    ((1.0 - progress) * from as f64 + progress * to as f64).round() as u16
 }
 
 fn inside((x, y): (u16, u16), rect: Rect) -> bool {
@@ -587,6 +631,7 @@ fn render(app: &App, frame: &mut ratatui::Frame) {
 
     let mode = if app.apply { "APPLY" } else { "DRY RUN" };
     let gravity = if app.gravity { "ON" } else { "OFF" };
+    let box_motion = if app.box_motion { "ON" } else { "OFF" };
     let selected = app
         .objects
         .get(app.selected)
@@ -594,7 +639,7 @@ fn render(app: &App, frame: &mut ratatui::Frame) {
         .unwrap_or("none");
     frame.render_widget(
         Paragraph::new(format!(
-            " {}  |  Files: {}  |  Selected: {selected}  |  Gravity: {gravity}",
+            " {}  |  Files: {}  |  Selected: {selected}  |  Gravity: {gravity}  |  Boxes: {box_motion}",
             app.status,
             app.objects.len()
         ))
@@ -607,7 +652,7 @@ fn render(app: &App, frame: &mut ratatui::Frame) {
     );
     frame.render_widget(
         Paragraph::new(
-            "←↓↑→/HJKL push  Shift=throw  Space drop  Tab select  G gravity  R reset  Q quit  mouse=drag",
+            "←↓↑→/HJKL push  Shift=throw  Space drop  Tab select  G gravity  M boxes  R reset  Q quit",
         )
         .style(Style::default().fg(Color::DarkGray)),
         rows[2],
@@ -671,6 +716,12 @@ fn run_app(terminal: &mut Terminal<CrosstermBackend<Stdout>>, app: &mut App) -> 
                         KeyCode::Char('q') | KeyCode::Esc => break,
                         KeyCode::Tab => app.select_next(),
                         KeyCode::Char('g') => app.gravity = !app.gravity,
+                        KeyCode::Char('m') => {
+                            app.box_motion = !app.box_motion;
+                            if !app.box_motion {
+                                app.box_motion_elapsed = 0.0;
+                            }
+                        }
                         KeyCode::Char('r') => app.reset()?,
                         KeyCode::Char(' ') => app.check_drops()?,
                         KeyCode::Left | KeyCode::Char('h') => app.push(-1.0, 0.0, strength),
@@ -763,6 +814,7 @@ mod tests {
                 path: PathBuf::from(format!("dir-{index}")),
                 name: format!("dir-{index}"),
                 rect: Rect::default(),
+                home_rect: Rect::default(),
             })
             .collect::<Vec<_>>();
         layout_boxes(&mut boxes, 80, 24);
@@ -801,6 +853,8 @@ mod tests {
             boxes: Vec::new(),
             selected: 0,
             gravity: true,
+            box_motion: true,
+            box_motion_elapsed: 0.0,
             apply: false,
             status: String::new(),
             notice: None,
@@ -813,6 +867,45 @@ mod tests {
             .collect::<std::collections::HashSet<_>>();
 
         assert_eq!(positions.len(), app.objects.len());
+    }
+
+    #[test]
+    fn moving_directory_boxes_stay_in_their_layout_slots() {
+        let mut boxes = (0..14)
+            .enumerate()
+            .map(|(index, _)| DirectoryBox {
+                path: PathBuf::from(format!("dir-{index}")),
+                name: format!("dir-{index}"),
+                rect: Rect::default(),
+                home_rect: Rect::default(),
+            })
+            .collect::<Vec<_>>();
+        layout_boxes(&mut boxes, 80, 24);
+
+        let mut app = App {
+            root: PathBuf::new(),
+            objects: Vec::new(),
+            boxes,
+            selected: 0,
+            gravity: true,
+            box_motion: true,
+            box_motion_elapsed: 0.0,
+            apply: false,
+            status: String::new(),
+            notice: None,
+            highlighted_box: None,
+            width: 80,
+            height: 24,
+        };
+
+        for _ in 0..120 {
+            app.update(1.0 / 30.0).unwrap();
+        }
+        assert!(
+            app.boxes
+                .iter()
+                .all(|box_| box_.rect.bottom() <= app.floor_y())
+        );
     }
 
     #[test]

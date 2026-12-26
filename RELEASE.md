@@ -44,11 +44,11 @@ ActionsがWindows、Linux、macOS向けの配布物を作成してGitHub Release
 
 ## リリース作成
 
-`Cargo.toml` のバージョンが `0.1.0` の場合は、次のようにタグを作成してpushします。
+`Cargo.toml` のバージョンが `0.2.0` の場合は、次のようにタグを作成してpushします。
 
 ```sh
-git tag -a v0.1.0 -m "hardmv v0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.0 -m "hardmv v0.2.0"
+git push origin v0.2.0
 ```
 
 タグと `Cargo.toml` のバージョンが一致しない場合、Workflowは失敗し、Releaseは作成されません。
@@ -68,7 +68,7 @@ CLIでも確認できます。
 
 ```sh
 gh run list --workflow release.yml
-gh release view v0.1.0
+gh release view v0.2.0
 ```
 
 ## 手動再実行
@@ -76,7 +76,7 @@ gh release view v0.1.0
 既存のタグへ対して同じWorkflowを実行する場合:
 
 ```sh
-gh workflow run release.yml -f tag=v0.1.0
+gh workflow run release.yml -f tag=v0.2.0
 ```
 
 同名のGitHub Releaseが既に存在する場合、公開処理は失敗します。再公開が必要な場合は、先に問題のReleaseを削除または修正してから再実行してください。
@@ -88,8 +88,8 @@ gh workflow run release.yml -f tag=v0.1.0
 ローカルタグを削除し、必要ならバージョンを修正して新しいタグを作成します。
 
 ```sh
-git tag -d v0.1.0
-git push origin :refs/tags/v0.1.0
+git tag -d v0.2.0
+git push origin :refs/tags/v0.2.0
 ```
 
 タグの削除は、まだ公開Releaseに使われていない場合だけ行ってください。
@@ -106,4 +106,4 @@ cargo test --locked
 
 ### ビルドまたはRelease作成だけが失敗した
 
-Actions画面で該当runを確認し、必要に応じて `gh run rerun RUN_ID` または `gh workflow run release.yml -f tag=v0.1.0` を実行します。
+Actions画面で該当runを確認し、必要に応じて `gh run rerun RUN_ID` または `gh workflow run release.yml -f tag=v0.2.0` を実行します。
