@@ -4,6 +4,47 @@
 
 ## 実行
 
+### Release版
+
+[Releases](https://github.com/HiroyukiNIshimura/hardmv/releases/latest) から、
+使用する環境に合ったファイルをダウンロードして展開します。
+
+- Windows x64: `hardmv-vX.Y.Z-x86_64-pc-windows-msvc.zip`
+- Linux x64: `hardmv-vX.Y.Z-x86_64-unknown-linux-gnu.tar.gz`
+- Intel Mac: `hardmv-vX.Y.Z-x86_64-apple-darwin.tar.gz`
+- Apple Silicon Mac: `hardmv-vX.Y.Z-aarch64-apple-darwin.tar.gz`
+
+PowerShell:
+
+```powershell
+Expand-Archive hardmv-vX.Y.Z-x86_64-pc-windows-msvc.zip -DestinationPath hardmv
+.\hardmv\hardmv.exe C:\path\to\directory
+```
+
+Linux / macOS:
+
+```sh
+tar -xzf hardmv-vX.Y.Z-*.tar.gz
+chmod +x hardmv
+./hardmv /path/to/directory
+```
+
+初期状態はドライランです。実際にファイルを移動する場合は、パスより前に
+`--apply` を指定します。
+
+```sh
+./hardmv --apply /path/to/directory
+```
+
+macOSで「開発元を確認できない」と表示された場合は、Finderでバイナリを
+右クリックして「開く」を選ぶか、実行権限の付与後に次のコマンドで実行します。
+
+```sh
+xattr -d com.apple.quarantine hardmv
+```
+
+### ソースから実行
+
 ```sh
 cargo run -- /path/to/directory
 ```
